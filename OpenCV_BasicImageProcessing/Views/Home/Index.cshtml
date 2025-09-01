@@ -1,0 +1,46 @@
+﻿@using System.Linq
+@model OpenCV_BasicImageProcessing.Models.ImageProcessingModel
+@{
+    ViewData["Title"] = "Home Page";
+}
+
+<div class="text-center">
+    <h1 class="display-4">Welcome</h1>
+    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+</div>
+
+<div class="container mt-5">
+    <h1 class="mb-4">Image Processing with OpenCV</h1>
+
+    @if (!string.IsNullOrEmpty(ViewBag.Error))
+    {
+        <div class="alert alert-danger">@ViewBag.Error</div>
+    }
+
+    <form asp-action="Upload" method="post" enctype="multipart/form-data" class="mb-4">
+        <div class="mb-3">
+            <label for="image" class="form-label">Upload an Image</label>
+            <input type="file" class="form-control" id="image" name="image" accept="image/*" />
+        </div>
+        <button type="submit" class="btn btn-primary">Process Image</button>
+    </form>
+
+    @if (Model.ProcessedImages.Any())
+    {
+        <h2>Processed Images</h2>
+        <div class="row">
+            @foreach (var image in Model.ProcessedImages)
+            {
+                <div class="col-md-4 image-card">
+                    <div class="card">
+                        <img src="@image.Value" class="card-img-top" alt="@image.Key" />
+                        <div class="card-body">
+                            <h5 class="card-title">@image.Key</h5>
+                            <a href="@image.Value" class="btn btn-secondary" download>Download</a>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

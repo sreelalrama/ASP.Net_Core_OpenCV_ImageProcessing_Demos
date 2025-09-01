@@ -1,0 +1,204 @@
+﻿
+@model OpenCV_BasicImageProcessing.Models.MotionDetectionProcessingModel
+@using System.Linq
+
+@section Scripts {
+    <script>
+        // Debugging helper
+        function logEvent(message, data = null) {
+            console.log(`[MotionDetectionWebcam] ${message}`, data ? data : '');
+        }
+
+        // Elements
+        const video = document.getElementById('webcam');
+        const canvas = document.getElementById('canvas');
+        const startButton = document.getElementById('startWebcam');
+        const stopButton = document.getElementById('stopWebcam');
+        const thresholdInput = document.getElementById('ThresholdValue');
+        const resultContainer = document.getElementById('resultContainer');
+
+        let stream = null;
+        let isProcessing = false;
+
+        // Verify elements
+        if (!video || !canvas || !startButton || !stopButton || !thresholdInput || !resultContainer) {
+            console.error('[MotionDetectionWebcam] Error: One or more elements not found', { video, canvas, startButton, stopButton, thresholdInput, resultContainer });
+           // return;
+        }
+
+        // Start webcam
+        startButton.addEventListener('click', async () => {
+            logEvent('Start webcam button clicked');
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                video.srcObject = stream;
+                video.play();
+                startButton.disabled = true;
+                stopButton.disabled = false;
+                logEvent('Webcam started');
+                startProcessing();
+            } catch (error) {
+                console.error('[MotionDetectionWebcam] Error accessing webcam', error);
+                alert('Failed to access webcam: ' + error.message);
+            }
+        });
+
+        // Stop webcam
+        stopButton.addEventListener('click', () => {
+            logEvent('Stop webcam button clicked');
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+                stream = null;
+                isProcessing = false;
+                startButton.disabled = false;
+                stopButton.disabled = true;
+                logEvent('Webcam stopped');
+            }
+        });
+
+        // Process frames
+        async function startProcessing() {
+            isProcessing = true;
+            logEvent('Starting frame processing');
+            while (isProcessing) {
+                try {
+                    // Capture frame
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+                    const frameData = canvas.toDataURL('image/png');
+
+                    // Create form data
+                    const formData = new FormData();
+                    const blob = await (await fetch(frameData)).blob();
+                    formData.append('frame', blob, 'frame.png');
+                    formData.append('thresholdValue', thresholdInput.value);
+
+                    // Send frame to server
+                    const response = await fetch('@Url.Action("ProcessFrame", "MotionDetection")', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`Server error: ${response.statusText}`);
+                    }
+
+                    const result = await response.json();
+                    logEvent('Received processed frame', result);
+
+                    // Display processed frame
+                    const img = new Image();
+                    img.src = result.image;
+                    img.className = 'card-img-top';
+                    img.alt = 'Processed Frame';
+                    img.onerror = () => console.error('[MotionDetectionWebcam] Failed to load processed image', img.src);
+                    img.onload = () => logEvent('Processed image loaded', img.src);
+
+                    resultContainer.innerHTML = ''; // Clear previous frame
+                    resultContainer.appendChild(img);
+
+                } catch (error) {
+                    console.error('[MotionDetectionWebcam] Error processing frame', error);
+                }
+
+                // Wait before sending next frame
+                await new Promise(resolve => setTimeout(resolve, 500));
+            }
+        }
+
+        // Update threshold value display
+        thresholdInput.addEventListener('input', () => {
+            logEvent('Threshold value changed', thresholdInput.value);
+            document.getElementById('thresholdDisplay').textContent = thresholdInput.value;
+        });
+    </script>
+}
+
+<div class="container mt-5">
+    <h1 class="mb-4">Webcam Motion Detection</h1>
+    <p>Detect motion in real-time using your webcam!</p>
+
+    @if (!string.IsNullOrEmpty(ViewBag.Error))
+    {
+        <div class="alert alert-danger">@ViewBag.Error</div>
+    }
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <h5 class="card-title">Webcam Settings</h5>
+            <div class="row">
+                <div class="col-md-4">
+                    <label for="ThresholdValue" class="form-label">Motion Threshold (<span id="thresholdDisplay">@Model.ThresholdValue</span>)</label>
+                    <input type="range" class="form-range" id="ThresholdValue" name="ThresholdValue" value="@Model.ThresholdValue" min="10" max="100" />
+                </div>
+                <div class="col-md-8">
+                    <button id="startWebcam" class="btn btn-primary">Start Webcam</button>
+                    <button id="stopWebcam" class="btn btn-secondary" disabled>Stop Webcam</button>
+                </div>
+            </div>
+            <div class="mt-3">
+                <video id="webcam" autoplay playsinline style="width: 25%; max-width: 640px; height: auto;"></video>
+                <canvas id="canvas" style="display: none;"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <h2>Processed Frames</h2>
+    <div id="resultContainer" class="row">
+        @foreach (var image in Model.ProcessedImagesBase64)
+        {
+            <div class="col-md-4 image-card">
+                <div class="card tooltip">
+                    <img src="@image" alt="Processed Frame" style="width: 10%; max-width: 640px; height: auto;" />
+                    <span class="tooltiptext">Motion detection result.</span>
+                    <div class="card-body">
+                        <h5 class="card-title">Motion Detection</h5>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<style>
+    .image-card {
+        margin-bottom: 20px;
+    }
+
+        .image-card img {
+            max-width: 100%;
+            height: auto;
+            transition: transform 0.2s;
+        }
+
+            .image-card img:hover {
+                transform: scale(1.05);
+            }
+
+    .tooltip {
+        position: relative;
+    }
+
+        .tooltip .tooltiptext {
+            visibility: hidden;
+            background-color: #555;
+            color: #fff;
+            text-align: center;
+            padding: 5px;
+            border-radius: 6px;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            transform: translateX(-50%);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .tooltip:hover .tooltiptext {
+            visibility: visible;
+            opacity: 1;
+        }
+</style>

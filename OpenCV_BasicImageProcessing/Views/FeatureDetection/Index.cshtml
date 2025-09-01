@@ -1,0 +1,208 @@
+﻿@model OpenCV_BasicImageProcessing.Models.FeatureProcessingModel
+@using System.Linq
+
+@section Scripts {
+    <script>
+        // Debugging helper
+        function logEvent(message, data = null) {
+            console.log(`[FeatureUpload] ${message}`, data ? data : '');
+        }
+
+        // Get elements
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('image');
+        const form = document.getElementById('uploadForm');
+        const maxFeatures = document.getElementById('MaxFeatures');
+
+        // Verify elements exist
+        if (!dropzone || !fileInput || !form || !maxFeatures) {
+            console.error('[FeatureUpload] Error: One or more elements not found', { dropzone, fileInput, form, maxFeatures });
+            return;
+        }
+
+        // Click to trigger file input
+        dropzone.addEventListener('click', (e) => {
+            if (e.target.tagName !== 'BUTTON' && e.target.tagName !== 'INPUT') {
+                logEvent('Dropzone clicked, opening file input');
+                fileInput.click();
+            }
+        });
+
+        // Drag-and-drop events
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropzone.classList.add('dragover');
+            logEvent('Dragover event triggered');
+        });
+
+        dropzone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropzone.classList.remove('dragover');
+            logEvent('Dragleave event triggered');
+        });
+
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropzone.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            logEvent(`Dropped ${files.length} file(s)`, files);
+            if (files.length > 0) {
+                fileInput.files = files;
+                logEvent('Submitting form with dropped files', { MaxFeatures: maxFeatures.value });
+                try {
+                    form.submit();
+                } catch (error) {
+                    console.error('[FeatureUpload] Error submitting form', error);
+                }
+            } else {
+                logEvent('No files dropped');
+            }
+        });
+
+        // File input change event
+        fileInput.addEventListener('change', () => {
+            logEvent(`Selected ${fileInput.files.length} file(s) via input`, fileInput.files);
+            if (fileInput.files.length > 0) {
+                logEvent('Submitting form with selected files', { MaxFeatures: maxFeatures.value });
+                try {
+                    form.submit();
+                } catch (error) {
+                    console.error('[FeatureUpload] Error submitting form', error);
+                }
+            } else {
+                logEvent('No files selected');
+            }
+        });
+
+        // Log image loading errors
+        document.querySelectorAll('.card-img-top').forEach(img => {
+            img.addEventListener('error', () => {
+                console.error(`[FeatureUpload] Failed to load image: ${img.src}`);
+            });
+            img.addEventListener('load', () => {
+                logEvent(`Image loaded successfully: ${img.src}`);
+            });
+        });
+
+        // Log form submission
+        form.addEventListener('submit', () => {
+            logEvent('Form submitted', {
+                File: fileInput.files[0]?.name,
+                MaxFeatures: maxFeatures.value
+            });
+        });
+    </script>
+}
+
+<div class="container mt-5">
+    <h1 class="mb-4">Feature Detection & Description</h1>
+    <p>Upload an image to detect and visualize keypoints using ORB!</p>
+
+    @if (!string.IsNullOrEmpty(ViewBag.Error))
+    {
+        <div class="alert alert-danger">@ViewBag.Error</div>
+    }
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <h5 class="card-title">ORB Settings & Upload</h5>
+            <form asp-action="Upload" asp-controller="FeatureDetection" method="post" enctype="multipart/form-data" id="uploadForm">
+                <div class="row">
+                    <div class="col-md-3">
+                        <label for="MaxFeatures" class="form-label">Max Keypoints</label>
+                        <input type="number" class="form-control" id="MaxFeatures" name="MaxFeatures" value="@Model.MaxFeatures" min="100" max="5000" />
+                    </div>
+                </div>
+                <div class="dropzone mt-3 mb-4" id="dropzone">
+                    <p>Drag and drop an image here, or use the button below</p>
+                    <input type="file" class="d-none" id="image" name="image" accept="image/*" />
+                    <button type="button" class="btn btn-primary mt-2" onclick="document.getElementById('image').click()">Upload Image</button>
+                    <button type="submit" class="btn btn-secondary mt-2">Submit Form</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (Model.ProcessedImages.Any())
+    {
+        <h2>Detected Features</h2>
+        <div class="row">
+            @foreach (var image in Model.ProcessedImages)
+            {
+               @*  <div class="col-md-4 image-card">
+                    <div class="card tooltip">
+                        <img src="@Url.Action("GetImage", "FeatureDetection", new { fileName = image.Value.Split('=')[1] })" class="card-img-top" alt="@image.Key" />
+                        <span class="tooltiptext">Keypoints detected using ORB.</span>
+                        <div class="card-body">
+                            <h5 class="card-title">@image.Key</h5>
+                            <a href="@Url.Action("GetImage", "FeatureDetection", new { fileName = image.Value.Split('=')[1] })" class="btn btn-secondary" download="@(image.Key.Replace(" ", "_") + ".jpg")">Download</a>
+                        </div>
+                    </div>
+                </div> *@
+
+                <div class="card">
+                    <img src="@image.Value" class="card-img-top" alt="@image.Key" style="width: 50%;" />
+                    <div class="card-body">
+                        <h5 class="card-title">@image.Key</h5>
+                        <a href="@image.Value" class="btn btn-secondary" download>Download</a>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<style>
+    .image-card {
+        margin-bottom: 20px;
+    }
+
+        .image-card img {
+            max-width: 100%;
+            height: auto;
+            transition: transform 0.2s;
+        }
+
+            .image-card img:hover {
+                transform: scale(1.05);
+            }
+
+    .dropzone {
+        border: 2px dashed #007bff;
+        padding: 20px;
+        text-align: center;
+        cursor: pointer;
+    }
+
+        .dropzone.dragover {
+            background-color: #e9ecef;
+        }
+
+    .tooltip {
+        position: relative;
+    }
+
+        .tooltip .tooltiptext {
+            visibility: hidden;
+            background-color: #555;
+            color: #fff;
+            text-align: center;
+            padding: 5px;
+            border-radius: 6px;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            transform: translateX(-50%);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .tooltip:hover .tooltiptext {
+            visibility: visible;
+            opacity: 1;
+        }
+</style>

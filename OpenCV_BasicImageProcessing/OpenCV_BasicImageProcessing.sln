@@ -1,0 +1,25 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.13.35931.197 d17.13
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenCV_BasicImageProcessing", "OpenCV_BasicImageProcessing.csproj", "{81E22702-B0AD-4AD6-8DBE-9EC562DD7EF9}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{81E22702-B0AD-4AD6-8DBE-9EC562DD7EF9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{81E22702-B0AD-4AD6-8DBE-9EC562DD7EF9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{81E22702-B0AD-4AD6-8DBE-9EC562DD7EF9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{81E22702-B0AD-4AD6-8DBE-9EC562DD7EF9}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {2F8ED7FA-45FE-4B6A-833D-00AC47954EE6}
+	EndGlobalSection
+EndGlobal
